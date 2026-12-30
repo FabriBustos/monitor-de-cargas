@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monitor de cargas · Fabricio Bustos</title>
+<style>
+*{box-sizing:border-box}body{background:#eef3f5;color:#133346;margin:0;font:16px/1.5 system-ui}
+main{max-width:790px;margin:6vh auto;padding:0 22px}header,section,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{font:bold 13px monospace;letter-spacing:.09em}header span{color:#006960}
+h1{font-size:clamp(31px,6vw,46px);letter-spacing:-.045em;margin:.65em 0 .1em}p{margin:.2em 0 1.5em}
+article{background:#102e3e;color:white;padding:clamp(18px,4vw,32px);border-radius:20px}
+strong{font:600 42px system-ui;letter-spacing:-.05em}svg{display:block;width:100%;margin:1em 0}
+button{background:#94efcc;border:0;border-radius:9px;padding:12px 17px;font:600 15px system-ui;color:#0c3842;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}#estado{color:#94efcc}#estado.alerta{color:#ffbc80}
+li{border-bottom:1px solid #cbd9de;padding:8px 0;list-style:none}ul{padding:0}small{color:#496170}
+</style>
+<main>
+<header><span>INGENIERÍA WEB III</span> SIMULACIÓN · ORDEN 042</header>
+<h1>Monitor de cargas</h1>
+<p>Una lectura por segundo. Una alarma pendiente como máximo, aunque la temperatura siga subiendo.</p>
+<article>
+<section><strong id="valor">— °C</strong><span id="estado" role="status">Esperando lectura</span></section>
+<svg viewBox="0 0 600 160" role="img" aria-label="Últimas 30 temperaturas simuladas, umbral de 40 grados">
+<path d="M0 40H600 M0 120H600" stroke="#305160"/>
+<path d="M0 80H600" stroke="#ffbc80" stroke-dasharray="6 5"/>
+<text x="6" y="69" font-size="13" fill="#ffbc80">40 °C</text>
+<polyline id="curva" stroke="#94efcc" stroke-width="3" fill="none"/>
+</svg>
+<footer><button id="subir">Simular pico</button><button id="aceptar" disabled>Aceptar alarma</button><button id="pausa">Pausar</button></footer>
+</article>
+<h2>Registro de eventos</h2>
+<ul id="eventos"></ul>
+<small>Datos ficticios · Sin conexión a equipos ni envío de correo · Fabricio Bustos</small>
+</main>
+<script src="monitor.js"></script>
+<script>
+const el = id => document.getElementById(id);
+const monitor = crearMonitor(40);
+const serie = [];
+let paso = 0, picos = 0, detenido = false;
+function evento(texto) {
+  const item = document.createElement('li');
+  item.textContent = new Date().toLocaleTimeString('es-AR') + '  ·  ' + texto;
+  el('eventos').prepend(item);
+  if (el('eventos').children.length > 5) el('eventos').lastChild.remove();
+}
+function estado(pendiente) {
+  el('aceptar').disabled = !pendiente;
+  el('estado').classList.toggle('alerta', pendiente);
+  el('estado').textContent = pendiente ? 'Alarma pendiente' : 'Sin alarmas pendientes';
+}
+const actualizar = lectorExclusivo(async () => {
+  paso++;
+  if (picos > 0) { picos--; return 46; }
+  return 35 + 2 * Math.sin(paso / 2);
+}, valor => {
+  const lectura = monitor.registrar(valor);
+  if (lectura.nueva) evento('Alarma ' + lectura.total + ' · Temperatura superior a 40 °C');
+  estado(lectura.pendiente);
+  el('valor').textContent = valor.toFixed(1) + ' °C';
+  serie.push(valor);
+  if (serie.length > 30) serie.shift();
+  el('curva').setAttribute('points',serie.map((v,i)=> (596-(serie.length-1-i)*20)+','+(80-(v-40)*9)).join(' '));
+});
+el('subir').onclick = () => { picos = 3; actualizar(); };
+el('aceptar').onclick = () => { monitor.aceptar(); estado(false); evento('Alarma aceptada'); };
+el('pausa').onclick = () => { detenido = !detenido; el('pausa').textContent = detenido ? 'Reanudar' : 'Pausar'; };
+evento('Simulación iniciada');
+actualizar();
+setInterval(()=>{if(!detenido) actualizar()},1000);
+</script>
+</html>
